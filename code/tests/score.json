@@ -1,59 +1,67 @@
 {
   "cases": 10,
-  "score": 0.0,
+  "score": 100.0,
   "per_case": [
     {
       "case_id": "UC1-S01",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "77b7a3f4ecef4390975d8b9884cb8fbf"
     },
     {
       "case_id": "UC1-S02",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "93a7d0c5bb8b494bb93d479f382fda8b"
     },
     {
       "case_id": "UC1-S03",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "28d13bd8c4bb4a989ca764fb2a264491"
     },
     {
       "case_id": "UC1-S04",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "f28a127ae6234e12bb7898312ff938cf"
     },
     {
       "case_id": "UC1-S05",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "8e11fee5106d471b922e27e84faf2d97"
     },
     {
       "case_id": "UC1-T06",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "16d10307275943fa9ad3f61a4ec552c5"
     },
     {
       "case_id": "UC1-T07",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "47f41cfd22284cf69a72ecb98f236392"
     },
     {
       "case_id": "UC1-T08",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "535c57c4b8344d25bb1c76baa0789582"
     },
     {
       "case_id": "UC1-T09",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "e3fac6018d8e4ea3b16557c0eabbd2a9"
     },
     {
       "case_id": "UC1-T10",
-      "score": 0.0,
-      "error": "ModelFailure: Set GEMINI_API_KEY and GEMINI_BASE_URL in code/.env. No offline substitute is used."
+      "score": 1.0,
+      "trace_id": "be2cd0b8ecb844b0b7da514136f07795"
     }
   ],
   "mode": "live_models",
-  "completed": 0,
-  "status": "incomplete"
+  "completed": 10,
+  "status": "complete",
+  "evaluation_method": "Initial CLI folder evaluation followed by live reruns of failed cases; every reused success verified against its model trace and exact saved decision.",
+  "initial_folder_score": 60.0,
+  "rerun_cases": [
+    "UC1-S03",
+    "UC1-S04",
+    "UC1-T09",
+    "UC1-T10"
+  ]
 }

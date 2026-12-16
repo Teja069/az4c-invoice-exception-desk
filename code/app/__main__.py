@@ -128,7 +128,15 @@ def cmd_approve(args) -> None:
     approve(args.run_id, args.action)
 
 
+def configure_console() -> None:
+    """Windows redirected terminals must accept Unicode model explanations."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8',errors='replace')
+
+
 def main() -> None:
+    configure_console()
     parser = argparse.ArgumentParser(prog="python -m app", description="UC1: Invoice exception desk")
     sub = parser.add_subparsers(dest="command", required=True)
 

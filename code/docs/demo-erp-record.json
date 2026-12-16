@@ -1,0 +1,10 @@
+{
+  "invoice_id": "INV-20041",
+  "status": "hold",
+  "reason": "QTY_SHORT",
+  "amount": 1351706.41,
+  "needs_human": true,
+  "approval_mode": "part_a_no_human_gate",
+  "trace_id": "93a7d0c5bb8b494bb93d479f382fda8b",
+  "time": "2026-12-16T14:20:14.234028+00:00"
+}

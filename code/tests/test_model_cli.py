@@ -8,6 +8,22 @@ from app.__main__ import score_case
 
 
 class ModelTests(unittest.TestCase):
+    def test_console_supports_unicode_model_rationale(self):
+        from app.__main__ import configure_console
+        with patch('sys.stdout') as stdout, patch('sys.stderr') as stderr:
+            configure_console()
+            stdout.reconfigure.assert_called_once_with(encoding='utf-8',errors='replace')
+            stderr.reconfigure.assert_called_once_with(encoding='utf-8',errors='replace')
+
+    def test_http_sets_application_user_agent(self):
+        import io
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = io.StringIO('{"choices":[]}')
+        with patch.dict(os.environ, {'GROQ_API_KEY':'test-placeholder','GROQ_BASE_URL':'https://api.groq.com','MODEL_PROVIDER':'groq'}), patch('urllib.request.urlopen',return_value=response) as open_url:
+            HostedModel(lambda *a,**k:None)._http({'model':'test'})
+            self.assertEqual(open_url.call_args.args[0].get_header('User-agent'),'AZ4C-Invoice-Desk/1.0')
+
     def test_invalid_json_is_retried_and_logged(self):
         events, calls = [], []
         replies = ['not json', '{"ok":true}']
@@ -44,6 +60,19 @@ class ModelTests(unittest.TestCase):
         with patch.dict(os.environ, {'GROQ_API_KEY': 'test-placeholder', 'GROQ_BASE_URL': 'https://api.groq.com', 'MODEL_PROVIDER': 'groq'}):
             HostedModel(lambda *a, **k: None, transport, lambda _: None).ask('tax', {}, lambda _: None)
         self.assertEqual(len(calls), 2)
+
+    def test_fractional_retry_after_is_honored(self):
+        import urllib.error
+        calls=[]
+        def transport(body):
+            calls.append(body)
+            if len(calls)==1:
+                raise urllib.error.HTTPError('https://api.groq.com',429,'rate limit',{'Retry-After':'15.5'},None)
+            return {'choices':[{'message':{'content':'{}'}}]}
+        with patch.dict(os.environ,{'GROQ_API_KEY':'test-placeholder','GROQ_BASE_URL':'https://api.groq.com','MODEL_PROVIDER':'groq'}):
+            delays=[]
+            HostedModel(lambda *a,**k:None,transport,delays.append).ask('tax',{},lambda _:None)
+        self.assertIn(15.5,delays)
 
     def test_score_checks_all_scored_fields(self):
         result = {'decision': 'pay', 'reason_code': 'CLEAN_MATCH', 'amount': 100, 'citations': ['PO-1'], 'needs_human': False}

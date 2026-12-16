@@ -52,13 +52,13 @@ SQLite uses read-only connections and parameterized queries. Documents cannot es
 
 ## Models used and why
 
-Groq defaults: `openai/gpt-oss-120b` for planning and `openai/gpt-oss-20b` for focused specialist tasks. The larger planner handles routing; the smaller specialists reduce token burden. Gemini is also supported, defaulting to `gemini-2.5-flash`. Model availability and free quotas vary by account: set `ORCHESTRATOR_MODEL` and `SPECIALIST_MODEL` to available models. `MODEL_PROVIDER` can be `groq` or `gemini`; blank chooses Groq if its key exists, otherwise Gemini.
+Groq defaults and verified configuration: `openai/gpt-oss-20b` for planning and `openai/gpt-oss-120b` for specialists. Live checks showed that the larger specialist was more reliable on quantity discrepancies; the smaller model handles constrained routing. Gemini is also supported, defaulting to `gemini-2.5-flash`, but was not live-tested. Model availability and free quotas vary by account: set `ORCHESTRATOR_MODEL` and `SPECIALIST_MODEL` to available models. `MODEL_PROVIDER` can be `groq` or `gemini`; blank chooses Groq if its key exists, otherwise Gemini.
 
 Keys and provider addresses are read only from the four original variables in `.env.example`. Process variables take precedence. Each request, reply, attempt, token usage and latency is traced. References: [Groq API](https://console.groq.com/docs/api-reference), [Gemini compatibility](https://ai.google.dev/gemini-api/docs/openai).
 
 ## Failure handling
 
-Model calls have three total attempts. HTTP 429/5xx retries use bounded backoff and numeric Retry-After up to 20 seconds. Authentication/model configuration failures stop immediately. Missing invoice/vendor/item/policy or inconsistent PO lines fail closed; missing PO/GRN follows its defined escalation/hold rule. A failed model run saves a failure trace, exits nonzero and writes no ERP decision for that run. Logs redact configured keys, and authorization headers are not logged.
+Model calls have three total attempts. Groq calls are spaced by at least 6.2 seconds per model within a process to accommodate the tested 10-request/minute tier. HTTP 429/5xx retries honor fractional Retry-After and provider-message delays, up to 45 seconds. Authentication/model configuration failures stop immediately. Missing invoice/vendor/item/policy or inconsistent PO lines fail closed; missing PO/GRN follows its defined escalation/hold rule. A failed model run saves a failure trace, exits nonzero and writes no ERP decision for that run. Logs redact configured keys, and authorization headers are not logged. The HTTP adapter supplies an application User-Agent to avoid Groq rejecting Python's default client identity.
 
 Repeated successful runs append ERP audit rows; this is a mock history, not an idempotent payment integration. Concurrent writers and multi-file transactional recovery are outside Part A.
 
@@ -68,7 +68,7 @@ Ten cases and expected answers cover all nine reason codes. Five are the supplie
 
 `python -m app eval --cases tests/cases` writes `tests/score.json`. Decision, accepted reason, amount tolerance, required citations and needs_human are equally scored. Failed runs score zero and cause a nonzero exit. `completed` and `status` distinguish failures from completed evaluation.
 
-**Current live evaluation is incomplete: no provider key was configured. The recorded zero is a configuration failure, not measured model accuracy.** Offline workflow tests inject explicit scripted model replies and pass all ten business fixtures; they do not establish live agent quality. Rerun the live evaluator after adding a key.
+**Verified live result: 100% across all ten supplied/custom cases, completed 16 December 2026.** The initial folder evaluation scored 60% because four cases stopped on rate limits. Those cases were rerun live after fixes, and every successful output was verified against its exact saved decision and model trace. `tests/score.json` records that methodology and per-case trace IDs. This is an aggregate after live retries, not a claim that the first fresh batch passed. Hidden-case performance is unmeasured. Offline tests inject explicit scripted replies and are separate from this live score. A fresh full evaluator run makes new model calls and can take several minutes on free quotas.
 
 ## Demo and submission
 

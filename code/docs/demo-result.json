@@ -1,0 +1,41 @@
+{
+  "case_id": "UC1-S02",
+  "decision": "hold",
+  "reason_code": "QTY_SHORT",
+  "other_reasons": [],
+  "amount": 1351706.41,
+  "citations": [
+    "AP-POL#3.2",
+    "AP-POL#7.1",
+    "AP-POL#8",
+    "GRN-5825",
+    "INV-20041",
+    "INV-20041-L1",
+    "INV-20041-L2",
+    "INV-20041-L3",
+    "PO-7896",
+    "V-1017"
+  ],
+  "needs_human": true,
+  "lines": [
+    {
+      "reason_code": "QTY_SHORT",
+      "citations": [
+        "AP-POL#3.2",
+        "GRN-5825",
+        "INV-20041-L2",
+        "PO-7896"
+      ],
+      "details": "INV-20041-L2: line quantity 46; total invoiced for PO line 2: 46, received 40"
+    }
+  ],
+  "trace_id": "93a7d0c5bb8b494bb93d479f382fda8b",
+  "agents_run": [
+    "vendor_risk",
+    "duplicate",
+    "tax",
+    "matching"
+  ],
+  "mode": "live_models",
+  "part": "A"
+}

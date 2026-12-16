@@ -1,9 +1,10 @@
 import json
 import uuid
+import re
 from pathlib import Path
 
 from .model import HostedModel
-from .policy import AGENTS, OWNERS, decide, findings_for, inspect
+from .policy import AGENTS, OWNERS, citation_ids, decide, findings_for, inspect
 from .storage import Trace, save_decision
 from .tools import EvidenceTools
 
@@ -21,12 +22,20 @@ def validate_plan(reply, evidence):
         raise ValueError('Provide a concise routing rationale')
 
 
+def policy_sections(text, numbers):
+    sections = re.split(r'(?m)^## ', text)
+    return '\n\n'.join('## ' + part for part in sections[1:] if part.split('.', 1)[0] in numbers)
+
+
 def specialist_evidence(agent, e):
     keys = {'duplicate': ['invoice', 'peers', 'policy'],
             'vendor_risk': ['invoice', 'vendor', 'policy'],
             'matching': ['invoice', 'invoice_lines', 'po', 'po_lines', 'receipts', 'grn_lines', 'agreement', 'vendor_email', 'policy'],
             'tax': ['invoice', 'invoice_lines', 'items', 'policy']}[agent]
-    return {key: e[key] for key in keys}
+    result = {key: e[key] for key in keys}
+    sections = {'duplicate': {'4'}, 'vendor_risk': {'5'}, 'matching': {'3', '6'}, 'tax': {'3'}}
+    result['policy'] = policy_sections(e['policy'], sections[agent])
+    return result
 
 
 def run_case(case, data_dir, repo_dir, model=None, progress=print):
@@ -50,12 +59,14 @@ def run_case(case, data_dir, repo_dir, model=None, progress=print):
                     'Available specialists: duplicate (AP-POL 4), vendor_risk (5), matching (3.2-3.4,6), tax (3.5). '
                     'Always include duplicate, vendor_risk, matching; tax is required only if PO and goods receipts exist. '
                     'Prioritize likely decisive risks before expensive matching. The executor may stop on a conclusive escalation or missing documents.',
-            'tool': 'invoice_triage', 'summary': summary, 'policy': e['policy']}, lambda r: validate_plan(r, e))
+            'tool': 'invoice_triage', 'summary': summary, 'policy': policy_sections(e['policy'], {'7', '8'}),
+            'output_limit': 'Keep rationale to one short sentence.'}, lambda r: validate_plan(r, e))
         log('orchestrator_plan', **plan)
         progress('Orchestrator plan: ' + ' -> '.join(plan['agents']))
         progress('Rationale: ' + plan['rationale'])
         completed, accepted = [], []
-        allowed_citations = set(decide(e, verified)['citations'])
+        allowed_citations = citation_ids(e)
+        cited = set()
         for agent in plan['agents']:
             expected = findings_for(agent, verified)
             def validate(reply):
@@ -63,20 +74,27 @@ def run_case(case, data_dir, repo_dir, model=None, progress=print):
                 if not isinstance(codes, list) or any(not isinstance(c, str) for c in codes) or len(set(codes)) != len(codes):
                     raise ValueError('reason_codes must be an array of unique strings')
                 if set(codes) != set(expected):
+                    if 'UNKNOWN_PO' in expected and 'MISSING_GRN' in codes:
+                        raise ValueError('The PO does not exist, so delivery checks are not applicable. Report UNKNOWN_PO only; MISSING_GRN requires an existing PO.')
                     raise ValueError('Findings disagree with independent policy verification; recheck quantities, dates, signed revisions, tax and exact duplicate rules')
                 if not isinstance(reply.get('explanation'), str) or not reply['explanation'].strip():
                     raise ValueError('Missing explanation')
                 citations = reply.get('citations')
                 if not isinstance(citations, list) or not citations or any(not isinstance(c, str) or c not in allowed_citations for c in citations):
-                    raise ValueError('Use nonempty citations of exact source record IDs or policy section IDs present in evidence')
+                    raise ValueError('Citation format invalid. Copy exact strings from allowed_citations in the task, without prefixes/suffixes or combining IDs.')
             response = model.ask(agent, {
                 'task': 'Independently check your assigned AP-POL sections. Return {"reason_codes":[],"explanation":"short evidence-based explanation","citations":["exact record ID"]}. '
                         'Use only these possible exception codes: ' + ', '.join(sorted(OWNERS[agent])) + '. '
                         'Return empty reason_codes if these checks pass. List all applicable assigned codes. '
                         'Citation policy section format: AP-POL#3.2. Amounts are INR. Price tolerance is inclusive +/-2%; GST rounding tolerance INR 1. '
-                        'Missing PO or all GRNs means do not invent quantity/price findings. Signed revisions replace PO price only from their effective date.',
+                        'If PO is absent, report UNKNOWN_PO only: receipt, quantity and price checks require an existing PO. '
+                        'If PO exists but all GRNs are absent, report MISSING_GRN without inventing quantity/price findings. '
+                        'Signed revisions replace PO price only from their effective date. '
+                        'Copy citations verbatim from allowed_citations, never combine IDs or add source prefixes.',
+                'allowed_citations': sorted(allowed_citations),
                 'tool_results': specialist_evidence(agent, e)}, validate)
             completed.append(agent)
+            cited.update(response['citations'])
             accepted.extend(f for f in verified if f['reason_code'] in response['reason_codes'])
             log('specialist_verified', agent=agent, **response)
             progress(f"  {agent}: {', '.join(response['reason_codes']) or 'checks passed'}")
@@ -90,6 +108,7 @@ def run_case(case, data_dir, repo_dir, model=None, progress=print):
                 break
         result = {'case_id': case['case_id'], **decide(e, accepted), 'trace_id': trace_id,
                   'agents_run': completed, 'mode': 'live_models', 'part': 'A'}
+        result['citations'] = sorted(set(result['citations']) | cited)
         save_decision(root, result, e)
         log('decision_saved', result=result)
         progress(f"Saved: {result['decision']} / {result['reason_code']} / INR {result['amount']:.2f}")

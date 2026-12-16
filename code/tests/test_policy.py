@@ -10,6 +10,12 @@ PACK = Path(__file__).resolve().parents[2]
 
 
 class PolicyTests(unittest.TestCase):
+    def test_clean_checks_can_cite_policy_and_item_master(self):
+        from app.policy import citation_ids
+        e = self.clean()
+        self.assertIn('AP-POL#4.1',citation_ids(e))
+        self.assertIn(e['items'][0]['item_code'],citation_ids(e))
+
     def clean(self):
         e = EvidenceTools(PACK).invoice_bundle('INV-21834')
         e['peers'] = []

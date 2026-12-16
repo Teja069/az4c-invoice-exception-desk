@@ -90,6 +90,19 @@ def findings_for(agent, findings):
     return sorted({f['reason_code'] for f in findings if f['reason_code'] in OWNERS[agent]}, key=ORDER.index)
 
 
+def citation_ids(e):
+    """Allow exact evidence IDs, including policy sections for passing checks."""
+    ids = {'AP-POL'}
+    for key in ['invoice','vendor','invoice_lines','po','po_lines','receipts','grn_lines','peers','items']:
+        rows = e[key] if isinstance(e[key],list) else [e[key]]
+        for row in rows:
+            ids.update(str(v) for k,v in row.items() if k in {'invoice_id','vendor_id','po_id','grn_id','item_code','line_id'})
+    ids.update('AP-POL#'+n for n in re.findall(r'\*\*(\d+(?:\.\d+)*)[ .*]',e['policy']))
+    ids.update('AP-POL#'+n for n in re.findall(r'(?m)^## (\d+)\.',e['policy']))
+    ids.update(re.findall(r'AGR-\d+',e['agreement']))
+    return ids
+
+
 def decide(e, findings):
     reasons = sorted({f['reason_code'] for f in findings}, key=ORDER.index)
     main = reasons[0] if reasons else 'CLEAN_MATCH'

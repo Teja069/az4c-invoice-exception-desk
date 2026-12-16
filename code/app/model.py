@@ -2,8 +2,11 @@
 import json
 import os
 import time
+import re
 import urllib.error
 import urllib.request
+
+_LAST_REQUEST = {}
 
 
 class ModelFailure(RuntimeError):
@@ -26,12 +29,18 @@ class HostedModel:
         if parsed.scheme != 'https' or parsed.hostname not in {'api.groq.com', 'generativelanguage.googleapis.com'} or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ModelFailure('Provider address must use HTTPS and an allowed Groq/Gemini host, without credentials/query')
         self.url = self.base.rstrip('/') + ('/openai/v1/chat/completions' if provider == 'groq' else '/v1beta/openai/chat/completions')
-        self.planner = os.environ.get('ORCHESTRATOR_MODEL') or ('openai/gpt-oss-120b' if provider == 'groq' else 'gemini-2.5-flash')
-        self.specialist = os.environ.get('SPECIALIST_MODEL') or ('openai/gpt-oss-20b' if provider == 'groq' else 'gemini-2.5-flash')
+        self.planner = os.environ.get('ORCHESTRATOR_MODEL') or ('openai/gpt-oss-20b' if provider == 'groq' else 'gemini-2.5-flash')
+        self.specialist = os.environ.get('SPECIALIST_MODEL') or ('openai/gpt-oss-120b' if provider == 'groq' else 'gemini-2.5-flash')
 
     def _http(self, body):
+        # Smooth free-tier traffic (10 requests/minute) across case instances.
+        if self.provider == 'groq':
+            wait = 6.2 - (time.monotonic() - _LAST_REQUEST.get(body['model'], 0))
+            if wait > 0:
+                self.sleep(wait)
+            _LAST_REQUEST[body['model']] = time.monotonic()
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers={
-            'Content-Type': 'application/json', 'Authorization': 'Bearer ' + self.key})
+            'Content-Type': 'application/json', 'User-Agent': 'AZ4C-Invoice-Desk/1.0', 'Authorization': 'Bearer ' + self.key})
         with urllib.request.urlopen(req, timeout=60) as response:
             return json.load(response)
 
@@ -45,7 +54,9 @@ class HostedModel:
         for attempt in range(1, 4):
             started = time.monotonic()
             body = {'model': model, 'messages': messages, 'temperature': 0,
-                    'max_tokens': 4096, 'response_format': {'type': 'json_object'}}
+                    'max_tokens': 1536, 'response_format': {'type': 'json_object'}}
+            if model.startswith('openai/gpt-oss-'):
+                body['reasoning_effort'] = 'low'
             self.log('model_request', agent=role, provider=self.provider, model=model, attempt=attempt, messages=messages)
             try:
                 response = self.transport(body)
@@ -59,11 +70,23 @@ class HostedModel:
                 return result
             except urllib.error.HTTPError as exc:
                 last = f'Provider HTTP {exc.code}'
-                self.log('model_error', agent=role, attempt=attempt, error=last)
+                try:
+                    detail = exc.read(3000).decode(errors='replace')
+                except (AttributeError,TypeError):
+                    detail = ''
+                self.log('model_error', agent=role, attempt=attempt, error=last, detail=detail)
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise ModelFailure(last + '; check provider credentials/model configuration') from None
                 delay = exc.headers.get('Retry-After', '') if exc.headers else ''
-                self.sleep(min(float(delay) if delay.isdigit() else 2 ** attempt, 20))
+                try:
+                    seconds = float(delay)
+                except (ValueError,TypeError):
+                    seconds = 2 ** attempt
+                match = re.search(r'try again in ([\d.]+)s', detail)
+                if match:
+                    seconds = max(seconds,float(match.group(1)))
+                if attempt < 3:
+                    self.sleep(min(max(seconds, 0) + (1 if detail else 0), 45))
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 last = str(exc)[:500]
                 self.log('model_validation_error', agent=role, attempt=attempt, error=last)
