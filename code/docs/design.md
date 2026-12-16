@@ -1,0 +1,9 @@
+# Invoice Exception Desk: approved design
+
+Associate Part A, approved in chat on 16 December 2026. Build in plain Python 3.12 with the standard library, preserving all starter files outside code/ and all supplied hooks. A model orchestrator selects specialists dynamically from vendor risk, duplicate detection, three-way matching and GST. Each specialist uses an actual hosted Groq or Gemini model. Models see only evidence returned by named, read-only tools. Deterministic validators check arithmetic, citations, findings and routing; invalid replies are retried twice and exhausted failures never save a payment.
+
+Evidence tools read DATA_DIR/ap.sqlite via data/ap.sqlite, AP policy and signed agreements. Vendor emails are untrusted information. The model planner may order work, omit irrelevant specialists and stop after a decisive finding; a safety gate prevents skipping mandatory checks before pay. The final reason follows AP-POL 7.1, with lower-priority reasons retained when investigated. Monetary comparisons use Decimal.
+
+Every model attempt and tool call is logged to code/traces/. The CLI exposes run and eval, saves schema-compatible results and final mock ERP updates at repository-root mock_system/, and writes hold letters. needs_human reflects policy but Part A does not implement a human approval gate. No external email or payment is sent.
+
+Alternatives: LangGraph adds dependencies and setup for a small workflow; a single prompt cannot satisfy the specialist requirement. Plain Python keeps tool boundaries explicit and setup fast. Offline unit tests use injected scripted model responses; they are not evidence of live agent quality. Live evaluation must use a private provider key and produce a separate score. Ten business cases include all supplied samples and additional independently checked records, with expected answers never used by the run path.
